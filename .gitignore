@@ -1,0 +1,24 @@
+# Build artifacts
+build/
+*.obj
+*.lib
+*.dll
+*.asi
+*.exp
+*.pdb
+*.exe
+*.ilk
+*.suo
+*.user
+
+# Backup and temporary files
+*.bak*
+*.prediag
+
+# Python cache
+__pycache__/
+*.pyc
+
+# IDE metadata
+.vs/
+.vscode/
