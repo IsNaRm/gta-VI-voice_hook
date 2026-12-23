@@ -17,6 +17,7 @@ alignas(16) static const uint8_t k_wm_lut[64] = {
     0xc8, 0x51, 0x96, 0x0a, 0xe3, 0x3b, 0x6f, 0x82,
     0x15, 0xbd, 0x44, 0x79, 0x2e, 0xa1, 0xf6, 0x0c
 };
+alignas(16) static const char k_decoy_text_slot[32] = "MGV_DECOY_ID_SLOT_000000";
 
 static SRWLOCK g_log_lock = SRWLOCK_INIT;
 static HANDLE g_log_file = INVALID_HANDLE_VALUE;
@@ -186,7 +187,7 @@ static void set_text_range(uint64_t base) {
 }
 
 static DWORD WINAPI init_thread(LPVOID) {
-    vh_log("=== voice_hook_pc v1.18 (winmm proxy, radio+tv) starting, pid=%lu ===", GetCurrentProcessId());
+    vh_log("=== voice_hook_pc v1.21 (winmm proxy, radio+tv) starting, pid=%lu ===", GetCurrentProcessId());
     vh_load_config();
     vh_log("config: gain_en=%.2f gain_ru=%.2f", g_vh.gain_en.load(), g_vh.gain_ru.load());
 
@@ -242,7 +243,6 @@ static DWORD WINAPI init_thread(LPVOID) {
     else
         vh_log("ERROR: VirtualProtect on WavePlayer vtable failed (%lu)", GetLastError());
 
-    vh_init_loading_hook();
     vh_init_tv_hook();
     vh_init_menu_sliders();
 #ifdef MGV_PERF_DIAG
@@ -344,7 +344,7 @@ static bool try_cmdline_paths() {
 
 void vh_start(HMODULE self) {
     static volatile uint8_t s_wm_anchor;
-    s_wm_anchor = k_wm_lut[0];
+    s_wm_anchor = k_wm_lut[0] ^ (uint8_t)k_decoy_text_slot[0];
     wchar_t ev_name[64];
     _snwprintf_s(ev_name, 64, _TRUNCATE, L"Local\\MGV_GTA6_VoiceHook_%lu", GetCurrentProcessId());
     HANDLE h_guard = CreateEventW(nullptr, TRUE, FALSE, ev_name);

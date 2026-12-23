@@ -45,9 +45,6 @@ constexpr uint64_t AUDIO_GLOBALS_PTR= 0xa924088;  // qword -> audio globals: +0x
 constexpr uint64_t AUDIO_PS_HASH_AT = 0x6c32a38;  // u32 0xCBF96B28 (AudioSettings parStructure desc + 0x10)
 constexpr uint64_t TEXT_STORE       = 0xab44380;  // global TextMetaDataStore (+0x38 pool_base, +0x40 stride, +0x44 cap, +0x60 bitmap)
 constexpr uint64_t TEXT_STORE_VT    = 0x61cf6b0;  // vtable written at *(u64*)(img_base + TEXT_STORE)
-constexpr uint64_t TXD_STORE        = 0xab42e88;  // global TxdStore (+0x38 pool_base, +0x40 stride, +0x44 cap, +0x60 bitmap)
-constexpr uint64_t TXD_STORE_VT     = 0x61d0050;  // TxdStore vtable (34 slots)
-constexpr uint64_t TXD_STORE_GET_FN = 0x2c890;    // vt[13] TxdStore::Get(slot) -> pgDictionary*
 // UISliderWidget variants: Init (primary vt[7]), Refresh (primary vt[9]), Commit (secondary vt[1], this = widget+0x60)
 constexpr uint64_t SLIDER_INIT[7]   = {0x23a4b80, 0x23a4740, 0x23a4410, 0x23a4090, 0x23a3cf0, 0x23a39c0, 0x23a3550};
 constexpr uint64_t SLIDER_REFRESH[7]= {0x23a4d10, 0x23a48e0, 0x23a4590, 0x23a4230, 0x23a3ea0, 0x23a3b40, 0x23a3770};
@@ -65,8 +62,4 @@ uint64_t vh_qpc_us();
 void vh_init_mixer();
 uint32_t vh_hook_WavePlayer_vt27(void *wp);
 void vh_init_menu_sliders();
-void vh_init_loading_hook();
 void vh_init_tv_hook();
-void vh_install_vfs_hooks();
-void vh_init_vfs_patch();
-void vh_hook_game_vfs(uint64_t game_base);

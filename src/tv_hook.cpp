@@ -65,6 +65,7 @@ struct TvSlot {
     uint32_t bk_track_idx{0};
     uint32_t bk_track_id{0};
     uint64_t last_unlock_ms{0};
+    float lim_gain{1.0f};
     std::atomic<bool> eof{false};
 };
 
@@ -245,14 +246,14 @@ static DWORD WINAPI tv_decoder_thread_fn(LPVOID) {
                 if (!s.eof.load(std::memory_order_acquire)) {
                     uint64_t rpos = s.read_pos.load(std::memory_order_acquire);
                     uint64_t prod = s.produced.load(std::memory_order_relaxed);
-                    if (prod < rpos || (prod - rpos <= (TV_RING_CAP >> 1) + (TV_RING_CAP >> 2))) {
+                    if (prod < rpos || (prod - rpos <= (TV_RING_CAP >> 1))) {
                         more = true;
                         break;
                     }
                 }
             }
             if (!more) {
-                DWORD wait_ms = any_active_tv ? 50u : INFINITE;
+                DWORD wait_ms = any_active_tv ? 200u : INFINITE;
                 SleepConditionVariableSRW(&g_tv_dec_cv, &g_tv_dec_mx, wait_ms, 0);
 #ifdef MGV_PERF_DIAG
                 g_perf.tv_dec_wakeups.fetch_add(1, std::memory_order_relaxed);
@@ -345,6 +346,7 @@ static bool tv_acquire_decoder_locked(TvSlot *slot, uint64_t now_ms) {
     slot->eof.store(false, std::memory_order_release);
     slot->last_frame = cur_frame;
     slot->need_resync = false;
+    slot->lim_gain = 1.0f;
     tv_wake_decoder();
     vh_log("tv_hook: active sig=0x%llx dec=%d frame=%u",
            (unsigned long long)slot->item.ent.sig_hash64, db, cur_frame);
@@ -461,8 +463,21 @@ static uint32_t hook_bs_unlock(void *bs, uint32_t filled_bytes) {
                         float bR = (float)slot->ring[ri * 4 + 1];
                         float rL = (float)slot->ring[ri * 4 + 2];
                         float rR = (float)slot->ring[ri * 4 + 3];
-                        pcm[k * 2 + 0] = clamp_s16(oL * g_en + bL * (1.0f - g_en) + rL * g_ru);
-                        pcm[k * 2 + 1] = clamp_s16(oR * g_en + bR * (1.0f - g_en) + rR * g_ru);
+                        float outL = oL * g_en + bL * (1.0f - g_en) + rL * g_ru;
+                        float outR = oR * g_en + bR * (1.0f - g_en) + rR * g_ru;
+                        float pkL = (outL < 0.0f) ? -outL : outL;
+                        float pkR = (outR < 0.0f) ? -outR : outR;
+                        float pk = (pkR > pkL) ? pkR : pkL;
+                        float lg = slot->lim_gain;
+                        if (pk * lg > 31200.0f) {
+                            lg = 31200.0f / pk;
+                        } else if (lg < 1.0f) {
+                            lg += (1.0f - lg) * 0.0005f;
+                            if (lg > 0.9999f) lg = 1.0f;
+                        }
+                        slot->lim_gain = lg;
+                        pcm[k * 2 + 0] = clamp_s16(outL * lg);
+                        pcm[k * 2 + 1] = clamp_s16(outR * lg);
                     } else if (g_en < 0.999f && !slot->eof.load(std::memory_order_relaxed)) {
                         pcm[k * 2 + 0] = clamp_s16((float)pcm[k * 2 + 0] * g_en);
                         pcm[k * 2 + 1] = clamp_s16((float)pcm[k * 2 + 1] * g_en);
